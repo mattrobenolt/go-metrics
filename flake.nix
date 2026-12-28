@@ -2,15 +2,20 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    matt = {
+    mattware = {
       url = "github:mattrobenolt/nixpkgs";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
   outputs =
-    inputs:
-    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+    inputs@{
+      flake-parts,
+      nixpkgs,
+      mattware,
+      ...
+    }:
+    flake-parts.lib.mkFlake { inherit inputs; } {
       systems = [
         "x86_64-linux"
         "aarch64-linux"
@@ -18,8 +23,13 @@
       ];
 
       perSystem =
-        { pkgs, system, ... }:
+        { system, ... }:
         let
+          pkgs = import nixpkgs {
+            inherit system;
+            overlays = [ mattware.overlays.default ];
+          };
+
           # Common dev tools for all shells
           devTools = with pkgs; [
             just
@@ -43,13 +53,6 @@
           };
         in
         {
-          # mkGoShell above uses the overlayed pkgs from this
-          # _module.args override, not the default nixpkgs.
-          _module.args.pkgs = import inputs.nixpkgs {
-            inherit system;
-            overlays = [ inputs.matt.overlays.default ];
-          };
-
           # Default shell uses Go 1.25
           devShells.default = mkGoShell pkgs.go-bin_1_25 synctestEnv;
 
